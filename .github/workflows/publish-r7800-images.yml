@@ -1,0 +1,30 @@
+name: Publish R7800 images
+
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-r7800-images.yml'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download artifact from build run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 46169875162 --repo ${{ github.repository }} -n openwrt-nss-netgear_r7800 -D out
+          ls -la out
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create r7800-nss-20261129 out/* \
+            --repo ${{ github.repository }} \
+            --title "R7800 NSS images (2026-11-29)" \
+            --notes "Built from commit c5dd5dd on branch ipq806x-nss-25.12.6."
+          gh release view r7800-nss-20261129 --repo ${{ github.repository }}
