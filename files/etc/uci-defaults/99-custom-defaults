@@ -1,0 +1,53 @@
+#!/bin/sh
+# 首次启动应用的定制默认值（执行一次后由 uci-defaults 机制自动删除）
+# LAN 10.0.0.1 / WAN PPPoE / 关闭 5G / 2.4G SSID=Home_DX
+
+# ---------- LAN ----------
+uci set network.lan.ipaddr='10.0.0.1'
+uci set network.lan.netmask='255.255.255.0'
+uci -q delete network.lan.ip6assign
+
+# ---------- WAN: PPPoE ----------
+uci set network.wan.proto='pppoe'
+uci set network.wan.username='CD61371839'
+uci set network.wan.password='19840127'
+uci set network.wan.peerdns='1'
+uci set network.wan.ipv6='1'
+uci -q delete network.wan.ipaddr
+uci -q delete network.wan.netmask
+
+# ---------- WLAN ----------
+# 按 band 自动识别射频，不依赖 pci path，避免 radio0/radio1 顺序不一致
+for sec in $(uci -q show wireless | sed -n "s/^wireless\.\([A-Za-z0-9_]*\)\.type='wifi-device'$/\1/p"); do
+	band="$(uci -q get wireless.$sec.band)"
+	if [ -z "$band" ]; then
+		hw="$(uci -q get wireless.$sec.hwmode)"
+		case "$hw" in
+			11a|11ac|11ax) band='5g' ;;
+			11b|11g|11ng) band='2g' ;;
+		esac
+	fi
+
+	case "$band" in
+	5g|5ghz)
+		uci set wireless.$sec.disabled='1'
+		for ifc in $(uci -q show wireless | sed -n "s/^wireless\.\([A-Za-z0-9_]*\)\.device='$sec'$/\1/p"); do
+			uci set wireless.$ifc.disabled='1'
+		done
+		;;
+	2g|2.4g|2.4ghz)
+		uci set wireless.$sec.disabled='0'
+		for ifc in $(uci -q show wireless | sed -n "s/^wireless\.\([A-Za-z0-9_]*\)\.device='$sec'$/\1/p"); do
+			uci set wireless.$ifc.disabled='0'
+			uci set wireless.$ifc.mode='ap'
+			uci set wireless.$ifc.ssid='Home_DX'
+			uci set wireless.$ifc.encryption='psk2'
+			uci set wireless.$ifc.key='18011599131'
+			uci set wireless.$ifc.network='lan'
+		done
+		;;
+	esac
+done
+
+uci commit
+exit 0
